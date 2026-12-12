@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import json
 import math
 from datetime import datetime
@@ -38,6 +39,9 @@ PERIOD_SUMMARY = ROOT / "unseen_period_confirmation_summary.txt"
 MANIFEST_CSV = ROOT / "unseen_manual_vetting_plot_manifest_refreshed.csv"
 PLOT_ROOT = ROOT / "plots" / "k2_batch" / "gatevetter_v0_1_unseen_manual_review_refreshed"
 EPICS_DIR = ROOT / "plots" / "k2_batch" / "epics"
+LABEL_BLIND_PERIOD_SEARCH_MODE = "label_blind_v1"
+LABEL_BLIND_PERIOD_SEARCH_VERSION = "astroseq_period_search_label_blind_v1.0.0"
+LEGACY_PERIOD_SEARCH_MODE = "legacy_saved_aware"
 
 REQUESTED_METRICS = [
     "primary_depth",
@@ -376,6 +380,150 @@ def period_confirmation(
     return report, candidates
 
 
+def period_confirmation_label_blind_v1(
+    events: pd.DataFrame,
+    lc: dict[str, Any],
+) -> tuple[dict[str, Any], pd.DataFrame]:
+    """Select a period using only AstroSeq event and light-curve measurements.
+
+    Target labels, catalogue periods/dispositions, saved review periods, and any
+    other row metadata are absent from this function's interface by design.
+    """
+    ev = event_candidates(events)
+    bls = bls_candidates(lc)
+    seed_rows = [
+        {"period_days": candidate["period_days"], "candidate_origin": "event_period_search"}
+        for _, candidate in ev.iterrows()
+    ]
+    seed_rows.extend(
+        {"period_days": candidate["period_days"], "candidate_origin": "bls_period_search"}
+        for _, candidate in bls.iterrows()
+    )
+
+    unique: list[dict[str, Any]] = []
+    for seed in seed_rows:
+        period = as_float(seed["period_days"])
+        if not np.isfinite(period) or period < 0.5 or period > 40.0:
+            continue
+        if any(abs(period / item["period_days"] - 1.0) < 0.002 for item in unique):
+            continue
+        support, center = support_at(events, period)
+        unique.append(
+            {
+                **seed,
+                "period_days": period,
+                "event_support_count": support,
+                "cluster_center_phase": center,
+                **bls_at(lc, period),
+            }
+        )
+    candidates = pd.DataFrame(unique)
+    if candidates.empty:
+        return {
+            "period_search_mode": LABEL_BLIND_PERIOD_SEARCH_MODE,
+            "period_search_version": LABEL_BLIND_PERIOD_SEARCH_VERSION,
+            "validation_period_days": float("nan"),
+            "validation_period_source": "missing_period",
+            "period_ambiguity_flag": True,
+            "period_confirmation_reason": "no_valid_label_blind_search_candidates",
+            "candidate_period_count": 0,
+        }, candidates
+
+    max_support = max(1.0, float(candidates["event_support_count"].max()))
+    bls_values = pd.to_numeric(candidates["bls_power"], errors="coerce")
+    finite_bls = bls_values[np.isfinite(bls_values)]
+    if len(finite_bls) and float(finite_bls.max()) > float(finite_bls.min()):
+        bls_score = (bls_values - float(finite_bls.min())) / (
+            float(finite_bls.max()) - float(finite_bls.min())
+        )
+    else:
+        bls_score = pd.Series(0.0, index=candidates.index)
+    candidates["event_score"] = candidates["event_support_count"] / max_support
+    candidates["bls_score"] = bls_score.fillna(0.0)
+    candidates["combined_score"] = 0.58 * candidates["event_score"] + 0.42 * candidates["bls_score"]
+    candidates = candidates.sort_values(
+        ["combined_score", "event_support_count", "bls_power", "period_days"],
+        ascending=[False, False, False, True],
+        kind="mergesort",
+    ).reset_index(drop=True)
+    chosen = candidates.iloc[0]
+    chosen_period = float(chosen["period_days"])
+
+    alternatives = candidates.loc[
+        (candidates["period_days"] - chosen_period).abs() / chosen_period >= 0.002
+    ]
+    second = alternatives.iloc[0] if len(alternatives) else None
+    close_competitor = bool(
+        second is not None
+        and float(second["combined_score"]) >= 0.92 * float(chosen["combined_score"])
+        and not period_equivalent(float(second["period_days"]), chosen_period)
+    )
+    harmonic_competitors = candidates.loc[
+        candidates["period_days"].map(
+            lambda period: period_equivalent(float(period), chosen_period)
+            and abs(float(period) / chosen_period - 1.0) > 0.02
+        )
+    ]
+    harmonic_ambiguous = bool(
+        len(harmonic_competitors)
+        and float(harmonic_competitors["combined_score"].max())
+        >= 0.90 * float(chosen["combined_score"])
+    )
+    top_event_period = as_float(ev.iloc[0]["period_days"]) if len(ev) else float("nan")
+    top_bls_period = as_float(bls.iloc[0]["period_days"]) if len(bls) else float("nan")
+    search_disagreement = bool(
+        np.isfinite(top_event_period)
+        and np.isfinite(top_bls_period)
+        and not period_equivalent(top_event_period, top_bls_period)
+    )
+    weak_support = int(chosen["event_support_count"]) < 2
+    ambiguous = close_competitor or harmonic_ambiguous or search_disagreement or weak_support
+    reasons = []
+    if close_competitor:
+        reasons.append("near_tied_nonharmonic_candidate")
+    if harmonic_ambiguous:
+        reasons.append("half_or_double_period_competitor")
+    if search_disagreement:
+        reasons.append("bls_event_search_disagreement")
+    if weak_support:
+        reasons.append("event_support_below_two")
+    if not reasons:
+        reasons.append("best_candidate_separated")
+
+    return {
+        "period_search_mode": LABEL_BLIND_PERIOD_SEARCH_MODE,
+        "period_search_version": LABEL_BLIND_PERIOD_SEARCH_VERSION,
+        "half_period_days": chosen_period / 2.0,
+        "double_period_days": chosen_period * 2.0,
+        "validation_period_days": chosen_period,
+        "validation_period_source": (
+            "period_ambiguous" if ambiguous else LABEL_BLIND_PERIOD_SEARCH_VERSION
+        ),
+        "period_ambiguity_flag": ambiguous,
+        "period_confirmation_reason": "|".join(reasons),
+        "validation_period_event_support": int(chosen["event_support_count"]),
+        "validation_period_bls_power": float(chosen["bls_power"]),
+        "validation_cluster_center_phase": float(chosen["cluster_center_phase"]),
+        "validation_bls_duration_days": float(chosen["bls_duration_days"]),
+        "candidate_period_count": int(len(candidates)),
+        "top_event_periods": "|".join(f"{x:.8g}" for x in ev["period_days"].head(5)) if len(ev) else "",
+        "top_bls_periods": "|".join(f"{x:.8g}" for x in bls["period_days"].head(5)) if len(bls) else "",
+    }, candidates
+
+
+def period_confirmation_for_mode(
+    row: pd.Series,
+    events: pd.DataFrame,
+    lc: dict[str, Any],
+    mode: str,
+) -> tuple[dict[str, Any], pd.DataFrame]:
+    if mode == LABEL_BLIND_PERIOD_SEARCH_MODE:
+        return period_confirmation_label_blind_v1(events, lc)
+    if mode == LEGACY_PERIOD_SEARCH_MODE:
+        return period_confirmation(row, events, lc)
+    raise ValueError(f"Unknown period-search mode: {mode}")
+
+
 def metric_missing_reasons(metrics: dict[str, Any]) -> dict[str, str]:
     reasons: dict[str, str] = {}
     for metric in REQUESTED_METRICS:
@@ -671,7 +819,18 @@ def write_summaries(metrics: pd.DataFrame, periods: pd.DataFrame) -> None:
     PERIOD_SUMMARY.write_text("\n".join(period_lines) + "\n", encoding="utf-8")
 
 
-def main() -> None:
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Refresh existing unseen validation diagnostics.")
+    parser.add_argument(
+        "--period-search-mode",
+        choices=[LEGACY_PERIOD_SEARCH_MODE, LABEL_BLIND_PERIOD_SEARCH_MODE],
+        default=LABEL_BLIND_PERIOD_SEARCH_MODE,
+        help="Use label_blind_v1 for class-invariant period selection without saved/catalogue inputs.",
+    )
+    return parser.parse_args()
+
+
+def main(period_search_mode: str = LABEL_BLIND_PERIOD_SEARCH_MODE) -> None:
     packet_frames: dict[str, pd.DataFrame] = {}
     combined_rows = []
     for packet_source, path in PACKETS:
@@ -692,7 +851,9 @@ def main() -> None:
         print(f"[{idx + 1:02d}/{len(combined)}] {epic_id} {packet_source}", flush=True)
         lc = load_cached_light_curve(epic_id)
         events = load_events(epic_id)
-        period_info, candidates = period_confirmation(packet_row, events, lc)
+        period_info, candidates = period_confirmation_for_mode(
+            packet_row, events, lc, period_search_mode
+        )
         if not np.isfinite(as_float(period_info["validation_period_days"])):
             raise RuntimeError(f"No validation period for {epic_id}")
         metrics, family = recompute_metrics(epic_id, period_info, events, lc)
@@ -739,4 +900,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(parse_args().period_search_mode)

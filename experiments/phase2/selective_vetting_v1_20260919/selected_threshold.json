@@ -1,0 +1,127 @@
+{
+  "threshold": 0.4,
+  "locked_at_utc": "2026-09-19T20:28:55.022417+00:00",
+  "selection_label_blind": true,
+  "eligible_hosts": 1022,
+  "eligible_groups": 1013,
+  "excluded_hosts": 49,
+  "excluded_groups": 49,
+  "directly_exposed_hosts": 49,
+  "eligible_support": [
+    760,
+    190,
+    72
+  ],
+  "excluded_support": [
+    23,
+    8,
+    18
+  ],
+  "class_order": [
+    "candidate_like",
+    "false_positive_eb_or_variable",
+    "reject_as_noise_or_artifact"
+  ],
+  "grid_workloads": [
+    {
+      "threshold": 0.0,
+      "review_count": 0,
+      "review_fraction": 0.0
+    },
+    {
+      "threshold": 0.05,
+      "review_count": 30,
+      "review_fraction": 0.029354207436399216
+    },
+    {
+      "threshold": 0.1,
+      "review_count": 55,
+      "review_fraction": 0.053816046966731895
+    },
+    {
+      "threshold": 0.15,
+      "review_count": 81,
+      "review_fraction": 0.07925636007827788
+    },
+    {
+      "threshold": 0.2,
+      "review_count": 108,
+      "review_fraction": 0.10567514677103718
+    },
+    {
+      "threshold": 0.25,
+      "review_count": 129,
+      "review_fraction": 0.12622309197651663
+    },
+    {
+      "threshold": 0.3,
+      "review_count": 153,
+      "review_fraction": 0.149706457925636
+    },
+    {
+      "threshold": 0.35,
+      "review_count": 182,
+      "review_fraction": 0.1780821917808219
+    },
+    {
+      "threshold": 0.4,
+      "review_count": 218,
+      "review_fraction": 0.21330724070450097
+    },
+    {
+      "threshold": 0.45,
+      "review_count": 242,
+      "review_fraction": 0.23679060665362034
+    },
+    {
+      "threshold": 0.5,
+      "review_count": 279,
+      "review_fraction": 0.27299412915851273
+    },
+    {
+      "threshold": 0.55,
+      "review_count": 313,
+      "review_fraction": 0.3062622309197652
+    },
+    {
+      "threshold": 0.6,
+      "review_count": 354,
+      "review_fraction": 0.34637964774951074
+    },
+    {
+      "threshold": 0.65,
+      "review_count": 399,
+      "review_fraction": 0.3904109589041096
+    },
+    {
+      "threshold": 0.7,
+      "review_count": 448,
+      "review_fraction": 0.4383561643835616
+    },
+    {
+      "threshold": 0.75,
+      "review_count": 501,
+      "review_fraction": 0.49021526418786693
+    },
+    {
+      "threshold": 0.8,
+      "review_count": 565,
+      "review_fraction": 0.5528375733855186
+    },
+    {
+      "threshold": 0.85,
+      "review_count": 646,
+      "review_fraction": 0.6320939334637965
+    },
+    {
+      "threshold": 0.9,
+      "review_count": 781,
+      "review_fraction": 0.764187866927593
+    },
+    {
+      "threshold": 0.95,
+      "review_count": 954,
+      "review_fraction": 0.9334637964774951
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "audit_date": "2026-08-13",
+  "audited_source_inventory": {
+    "multi_object_details": {
+      "catalogue_multi_object_hosts_expanded": 168,
+      "catalogue_multi_object_hosts_internal": 117,
+      "multi_object_hosts_with_multiple_catalogue_periods_expanded": 164,
+      "multi_object_hosts_with_multiple_catalogue_periods_internal": 117
+    },
+    "observations": [
+      {
+        "classification": "AstroSeq-derived/search period",
+        "counting_rule": "availability observation; categories may overlap",
+        "expanded_1872_host_count": 68,
+        "internal_706_host_count": 66
+      },
+      {
+        "classification": "trusted saved period",
+        "counting_rule": "availability observation; categories may overlap",
+        "expanded_1872_host_count": 10,
+        "internal_706_host_count": 10
+      },
+      {
+        "classification": "archive/catalogue period",
+        "counting_rule": "availability observation; categories may overlap",
+        "expanded_1872_host_count": 1545,
+        "internal_706_host_count": 393
+      },
+      {
+        "classification": "fallback period",
+        "counting_rule": "availability observation; categories may overlap",
+        "expanded_1872_host_count": 4,
+        "internal_706_host_count": 4
+      },
+      {
+        "classification": "other: ambiguous AstroSeq search result",
+        "counting_rule": "availability observation; categories may overlap",
+        "expanded_1872_host_count": 147,
+        "internal_706_host_count": 139
+      },
+      {
+        "classification": "other: untrusted historical saved period",
+        "counting_rule": "availability observation; categories may overlap",
+        "expanded_1872_host_count": 240,
+        "internal_706_host_count": 240
+      },
+      {
+        "classification": "missing period",
+        "counting_rule": "no positive numeric period found in any audited current source",
+        "expanded_1872_host_count": 87,
+        "internal_706_host_count": 73
+      },
+      {
+        "classification": "multi-object / multiple catalogue periods",
+        "counting_rule": "more than one distinct retained catalogue period; includes alternative solutions",
+        "expanded_1872_host_count": 669,
+        "internal_706_host_count": 348
+      }
+    ]
+  },
+  "diagnostic_registry": "docs/phase2/phase2_period_diagnostic_registry.csv",
+  "feature_generation_performed": false,
+  "implemented_label_blind_mode": "scripts/refresh_gatevetter_unseen_full_validation.py:period_confirmation_label_blind_v1; astroseq_period_search_label_blind_v1.0.0",
+  "legacy_mode_status": "legacy_saved_aware remains available only for historical reproducibility; it is prohibited in the next feature-generation manifest",
+  "multi_object_contract": {
+    "catalogue_period_storage": "retain a one-to-many object_solution_periods array keyed by catalogue_row_id and object_id; never select one arbitrary catalogue period as the host scientific period",
+    "host_group_key": "EPIC",
+    "model_input_rule": "catalogue periods and object dispositions are excluded from first physical-model scientific inputs",
+    "scientific_features": "one host-level AstroSeq-search P/2, P, and 2P feature block independent of catalogue multiplicity",
+    "split_rule": "all objects, solutions, periods, aliases, and diagnostics for one EPIC remain in one split",
+    "validation_features": "for each retained catalogue object/solution, store recovery delta and harmonic relation to the host search period in a separate masked comparison table; aggregate only leakage-safe summaries such as any_recovered and minimum_log_period_error after preserving every object row"
+  },
+  "schema_version": "phase2_period_source_contract_v1.0.0",
+  "selection_contract": {
+    "fallback": "if the uniform search cannot select a period under frozen quality rules, emit missing scientific period plus an explicit reason and masks; do not substitute a catalogue period",
+    "leakage_protection": "period search runs label-blind before target metadata join; manifest records code hash, input light-curve hash, search grid/config hash, selected source, candidate list, and failure reason",
+    "required_search_components": [
+      "event-spacing candidate search",
+      "BoxLeastSquares candidate search",
+      "P/P2/2P harmonic comparison"
+    ],
+    "saved_and_catalogue_period_must_not": "replace, seed, boost, or tie-break the model scientific period",
+    "saved_and_catalogue_period_use": [
+      "validation",
+      "period_recovery_comparison",
+      "P_vs_P2_vs_2P_checking",
+      "provenance"
+    ],
+    "scientific_nominal_period": "run the same version-pinned AstroSeq period search on the same light-curve representation for every host, without passing labels, NASA disposition, catalogue period, saved review period, evidence tier, or training role into candidate generation, scoring, tie-breaking, or selection"
+  },
+  "status": "policy_frozen_before_feature_generation",
+  "verification_tests": [
+    "tests/test_label_blind_period_search.py::test_interface_excludes_row_labels_and_catalogue_periods",
+    "tests/test_label_blind_period_search.py::test_labels_saved_periods_and_catalogue_periods_cannot_change_result",
+    "tests/test_label_blind_period_search.py::test_catalogue_period_is_not_used_as_fallback_when_search_is_empty"
+  ]
+}

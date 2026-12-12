@@ -1,0 +1,5 @@
+# The Phase 2 review app checks the SHA-256 of these files byte for byte.
+/docs/phase2/split_freeze_v1/feature_policy.json -text whitespace=cr-at-eol
+/experiments/phase2/baseline_v1/configuration.json -text whitespace=cr-at-eol
+/experiments/phase2/baseline_v1/full_catboost/features.json -text whitespace=cr-at-eol
+/experiments/phase2/selective_vetting_v1_20260919/selected_threshold.json -text whitespace=cr-at-eol

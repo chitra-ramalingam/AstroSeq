@@ -30,6 +30,14 @@ This repo is for learning, experimentation, and practical exoplanet ML.
 
 ## How to run it
 
+For the local Phase 2 research-review workflow (existing validation development examples only):
+
+```powershell
+.venv\Scripts\python.exe -m streamlit run phase2_review_app.py --server.address 127.0.0.1 --server.port 8501 --server.headless true --browser.gatherUsageStats false
+```
+
+Open `http://127.0.0.1:8501`. Search an EPIC, inspect the saved-model prediction and existing evidence, and save a separate reviewer assessment. See [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md) for configuration, persistent SQLite history, verification and limitations.
+
 1) Create + activate a virtualenv
 
 -----```bash

@@ -26,6 +26,9 @@ import scripts.prepare_gatevetter_v0_2_deep_review as deep_review
 import scripts.refresh_gatevetter_unseen_full_validation as period_search
 from scripts.build_phase2_feature_table import HYPOTHESIS_FEATURES, NOMINAL_FEATURES
 from src.Classifiers.K2.K2_FrozenCnnPreprocessing import FrozenK2CNNTensorBuilder
+from src.Classifiers.K2.K2_FrozenCnnAggregation import (
+    AGGREGATION_VERSION, select_host_segment, validity_from_sources,
+)
 from src.Classifiers.K2.K2_TimeDomainTransitPipeline import (
     K2TimeDomainPreprocessor,
     K2TimeDomainTransitRanker,
@@ -560,15 +563,20 @@ def run_cnn(
     inputs = np.asarray(tensor[:, :, :1], dtype=np.float32)
     probabilities = np.asarray(model(inputs, training=False), dtype=np.float32).reshape(-1)
     embeddings = np.asarray(encoder(inputs, training=False), dtype=np.float32)
-    if not np.isfinite(probabilities).any() or embeddings.shape != (len(tensor), 128):
-        raise ValueError("CNN inference failure: invalid model outputs")
-    best = int(np.nanargmax(probabilities))
+    valid, _ = validity_from_sources(tensor, metadata)
+    best = select_host_segment(probabilities, embeddings, valid)
+    if best is None:
+        raise ValueError("CNN inference failure: no_valid_input_segment")
     row = metadata.iloc[best]
     detail = {
         "cnn_segment_count": int(len(tensor)),
         "cnn_best_segment_start": int(row["start"]),
         "cnn_best_segment_end": int(row["end"]),
         "cnn_best_segment_mid_time": float(row["seg_mid_time"]),
+        "cnn_best_segment_index": best,
+        "cnn_embedding_aggregation": AGGREGATION_VERSION,
+        "cnn_valid_segment_count": int(valid.sum()),
+        "cnn_excluded_segment_count": int((~valid).sum()),
     }
     return float(probabilities[best]), embeddings[best].astype(np.float32), detail
 
@@ -828,6 +836,10 @@ def main() -> None:
             try:
                 reuse = str(row["cnn_probability_action"]) == "reuse_existing" and str(row["embedding_action"]) == "reuse_existing"
                 if reuse:
+                    # Legacy outputs are equivalent only when no zero window needs
+                    # source evidence. Never silently reuse an unaudited zero winner.
+                    if np.any(np.all(tensor[:, :, 0] == 0, axis=1)):
+                        raise ValueError("CNN inference failure: legacy_zero_window_requires_source_validated_reaggregation")
                     old_score = old_score_map.get(epic)
                     vector = old_embedding_map.get(epic)
                     if old_score is None or vector is None:
@@ -840,6 +852,9 @@ def main() -> None:
                         "cnn_best_segment_start": int(old_score.get("cnn_best_segment_start", -1)),
                         "cnn_best_segment_end": int(old_score.get("cnn_best_segment_end", -1)),
                         "cnn_best_segment_mid_time": float(old_score.get("cnn_best_segment_mid_time", np.nan)),
+                        "cnn_embedding_aggregation": AGGREGATION_VERSION,
+                        "cnn_valid_segment_count": len(tensor),
+                        "cnn_excluded_segment_count": 0,
                     }
                     status["cnn_probability_status"] = "reused"
                     status["embedding_status"] = "reused"
@@ -852,6 +867,9 @@ def main() -> None:
                         f"{status['tensor_path']}->{MODEL.relative_to(ROOT).as_posix()}#{EMBEDDING_LAYER};training=False"
                     )
                 status["cnn_probability"] = probability
+                status["cnn_aggregation_version"] = detail["cnn_embedding_aggregation"]
+                status["cnn_valid_segment_count"] = detail["cnn_valid_segment_count"]
+                status["cnn_excluded_segment_count"] = detail["cnn_excluded_segment_count"]
                 embeddings[epic] = np.asarray(vector, dtype=np.float32)
                 score_rows.append({
                     "epic_id": epic,

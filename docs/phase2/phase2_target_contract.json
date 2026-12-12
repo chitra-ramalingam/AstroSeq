@@ -1,0 +1,38 @@
+{
+  "audit_date": "2026-08-13",
+  "canonical_evidence_field": "canonical_evidence_class",
+  "counts_under_current_policy": {
+    "expanded_1872_host_population": {
+      "candidate_like": 1309,
+      "false_positive_eb_or_variable": 328,
+      "reject_as_noise_or_artifact": 170
+    },
+    "internal_706_host_population": {
+      "candidate_like": 377,
+      "false_positive_eb_or_variable": 95,
+      "reject_as_noise_or_artifact": 170
+    }
+  },
+  "eligibility_correction_ledger": "docs/phase2/phase2_manual_negative_eligibility_corrections.csv",
+  "eligibility_gate": "physical_loss_eligible must be true and cross_class_conflict must be false",
+  "eligibility_policy_version": "phase2_decisive_manual_negative_eligibility_v1.0.0",
+  "excluded": {
+    "cross_class_conflict": "excluded_and_quarantined",
+    "uncertain_hold": "excluded_from_first_physical_class_loss"
+  },
+  "mapping": {
+    "candidate_like": "candidate_like",
+    "confirmed_planet": "candidate_like",
+    "cross_class_conflict": null,
+    "false_positive_eb_or_variable": "false_positive_eb_or_variable",
+    "reject_as_noise_or_artifact": "reject_as_noise_or_artifact",
+    "uncertain_hold": null
+  },
+  "model_target_field": "model_physical_target",
+  "provenance_rule": "confirmed_planet remains canonical evidence/provenance and maps only in model_physical_target to candidate_like",
+  "schema_version": "phase2_first_physical_target_contract_v1.0.0",
+  "split_assignment_performed": false,
+  "status": "policy_frozen_for_audit_no_training_performed",
+  "training_performed": false,
+  "unit_of_target": "EPIC_host"
+}

@@ -103,6 +103,34 @@ class ExpandedLabelTableTests(unittest.TestCase):
         self.assertEqual(row["p_half_p_2p_diagnostics"], 1)
         self.assertEqual(row["trusted_periods"], 1)
 
+    def test_registered_legacy_diagnostics_extend_wide_feature_coverage(self) -> None:
+        _, catalogue_hosts = aggregate_catalogue(catalogue_rows())
+        inventory, tiers, corrections = internal_inputs()
+        expanded = build_expanded_hosts(inventory, tiers, corrections, catalogue_hosts)
+        empty_features = pd.DataFrame([{
+            "epic_id": "EPIC_200000004",
+            "cnn_probability": np.nan,
+            "primary_depth": np.nan,
+            "primary_depth_snr": np.nan,
+            "validation_period_days": np.nan,
+            "nominal_period_trusted": False,
+        }])
+        registry = pd.DataFrame([
+            {
+                "EPIC": "EPIC_200000004",
+                "artifact_form": "legacy_long_form",
+                "artifact_usable": "true",
+            }
+        ])
+        covered = attach_existing_feature_coverage(
+            expanded, empty_features, set(), set(), registry
+        ).set_index("epic_id")
+        self.assertTrue(covered.loc["EPIC_200000004", "p_half_p_2p_diagnostics"])
+        self.assertEqual(
+            covered.loc["EPIC_200000004", "p_half_p_2p_diagnostic_registration"],
+            "legacy_long_form",
+        )
+
     def test_tensor_audit_requires_512_samples_and_build_is_deterministic(self) -> None:
         fake_tensor = np.zeros((1, 512, 1), dtype=np.float32)
         with patch.object(Path, "exists", return_value=True), patch("numpy.load", return_value=fake_tensor), patch("pandas.read_parquet", return_value=pd.DataFrame({"star_id": ["EPIC_200000001"]})):

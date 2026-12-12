@@ -1,0 +1,48 @@
+{
+  "parameters": {
+    "iterations": 600,
+    "depth": 5,
+    "learning_rate": 0.05,
+    "l2_leaf_reg": 3.0,
+    "loss_function": "MultiClass",
+    "eval_metric": "MultiClass:use_weights=false",
+    "auto_class_weights": "Balanced",
+    "random_seed": 20260908,
+    "thread_count": 4,
+    "task_type": "CPU",
+    "bootstrap_type": "Bayesian",
+    "bagging_temperature": 1.0,
+    "random_strength": 1.0,
+    "border_count": 128,
+    "nan_mode": "Min",
+    "allow_writing_files": false,
+    "verbose": false
+  },
+  "early_stopping_rounds": 75,
+  "use_best_model": true,
+  "selection_rule": "validation macro-F1, balanced accuracy, fewer features",
+  "class_mapping": {
+    "candidate_like": 0,
+    "false_positive_eb_or_variable": 1,
+    "reject_as_noise_or_artifact": 2
+  },
+  "test_evaluated": false,
+  "scalar_threshold": 0.5,
+  "preprocessing": "numeric float64; infinities to NaN; CatBoost nan_mode Min; no learned preprocessing",
+  "omitted_allowlisted_features": [
+    "missing__cnn_probability"
+  ],
+  "supports": {
+    "train": {
+      "candidate_like": 783,
+      "false_positive_eb_or_variable": 198,
+      "reject_as_noise_or_artifact": 90
+    },
+    "validation": {
+      "candidate_like": 258,
+      "false_positive_eb_or_variable": 66,
+      "reject_as_noise_or_artifact": 40
+    }
+  },
+  "started_at_utc": "2026-09-08T20:19:55.900536+00:00"
+}

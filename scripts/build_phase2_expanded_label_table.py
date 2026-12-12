@@ -20,6 +20,7 @@ DEFAULT_INVENTORY = DOCS / "phase2_label_inventory.csv"
 DEFAULT_TIERS = DOCS / "phase2_positive_training_tiers.csv"
 DEFAULT_CORRECTIONS = DOCS / "phase2_positive_tier_corrections.csv"
 DEFAULT_FEATURES = DATA / "phase2_feature_table.parquet"
+DEFAULT_DIAGNOSTIC_REGISTRY = DOCS / "phase2_period_diagnostic_registry.csv"
 DEFAULT_META = ROOT / "splits" / "infer_c5" / "meta_infer.parquet"
 DEFAULT_X = ROOT / "splits" / "infer_c5" / "X_infer.npy"
 
@@ -256,6 +257,7 @@ def attach_existing_feature_coverage(
     features: pd.DataFrame,
     light_curve_epics: set[str],
     tensors: set[str],
+    diagnostic_registry: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     out = expanded.copy()
     feature = features.copy()
@@ -273,7 +275,23 @@ def attach_existing_feature_coverage(
     out["nominal_numerical_diagnostics"] = ids.map(nominal).map(as_bool)
     triple_cols = ["p_half_primary_depth", "p_primary_depth", "2p_primary_depth"]
     triple = feature[triple_cols].notna().all(axis=1) if all(column in feature for column in triple_cols) else pd.Series(False, index=feature.index)
-    out["p_half_p_2p_diagnostics"] = ids.map(triple).map(as_bool)
+    registered: set[str] = set()
+    registration_sources: dict[str, str] = {}
+    if diagnostic_registry is not None and len(diagnostic_registry):
+        registry = diagnostic_registry.copy()
+        registry["epic_id"] = registry.get("EPIC", registry.get("epic_id", "")).map(canonical_epic)
+        usable = registry["artifact_usable"].map(as_bool) if "artifact_usable" in registry else pd.Series(False, index=registry.index)
+        registry = registry.loc[usable & registry["epic_id"].ne("")]
+        registered = set(registry["epic_id"])
+        registration_sources = (
+            registry.groupby("epic_id")["artifact_form"]
+            .agg(lambda values: "|".join(sorted(set(map(clean, values)))))
+            .to_dict()
+        )
+    out["p_half_p_2p_diagnostics"] = ids.map(triple).map(as_bool) | ids.isin(registered)
+    out["p_half_p_2p_diagnostic_registration"] = ids.map(registration_sources).fillna(
+        ids.map(lambda epic: "wide_feature_table_unregistered" if as_bool(triple.get(epic, False)) else "")
+    )
     feature_trusted = feature["nominal_period_trusted"].map(as_bool) if "nominal_period_trusted" in feature else pd.Series(False, index=feature.index)
     tier_trusted = out["period_feature_trust"].map(lambda value: clean(value).startswith("trusted"))
     out["trusted_period"] = ids.map(feature_trusted).map(as_bool) | tier_trusted | out["archive_trusted_period_available"]
@@ -415,7 +433,7 @@ The companion CSV reports the same fields by corrected class and campaign. A hos
 
 This is coverage auditing only. No light curve was downloaded; no tensor, CNN probability, embedding, numerical diagnostic, or period diagnostic was generated.
 
-The exact blocker before feature generation is: **{total_hosts - existing['accessible_local_light_curves']}** hosts lack an accessible cached light curve, **{total_hosts - existing['accessible_512_sample_tensors']}** lack a 512-sample tensor, **{total_hosts - existing['nominal_numerical_diagnostics']}** lack nominal diagnostics, **{total_hosts - existing['p_half_p_2p_diagnostics']}** lack P/2-P-2P diagnostics, and **{int(expanded['cross_class_conflict'].sum())}** unresolved cross-class conflicts are quarantined. A provenance-controlled multi-campaign light-curve/tensor generation plan and conflict adjudication are required before population feature generation or physical-class loss.
+The remaining label-blind feature-generation workload is: **{total_hosts - existing['accessible_local_light_curves']}** hosts lack an accessible cached light curve, **{total_hosts - existing['accessible_512_sample_tensors']}** lack a 512-sample tensor, **{total_hosts - existing['nominal_numerical_diagnostics']}** lack nominal diagnostics, and **{total_hosts - existing['p_half_p_2p_diagnostics']}** lack registered P/2-P-2P diagnostics. The **{int(expanded['cross_class_conflict'].sum())}** unresolved cross-class conflicts remain quarantined from physical loss and do not block label-blind scientific feature generation.
 """
     (DOCS / "PHASE2_EXPANDED_FEATURE_COVERAGE_AUDIT.md").write_text(coverage_audit, encoding="utf-8")
     return summary
@@ -432,7 +450,12 @@ def build(args: argparse.Namespace) -> dict[str, object]:
     expanded = build_expanded_hosts(inventory, tiers, corrections, catalogue_hosts)
     light_curves = cached_light_curve_epics(args.lightkurve_cache)
     tensors = tensor_epics(args.tensor_meta, args.tensor_x)
-    expanded = attach_existing_feature_coverage(expanded, features, light_curves, tensors)
+    registry = (
+        pd.read_csv(args.diagnostic_registry, dtype=str, keep_default_na=False)
+        if args.diagnostic_registry.exists()
+        else pd.DataFrame()
+    )
+    expanded = attach_existing_feature_coverage(expanded, features, light_curves, tensors, registry)
     conflicts = expanded.loc[expanded["cross_class_conflict"], [
         "epic_id", "internal_normalized_class", "archive_normalized_class",
         "archive_dispositions_json", "archive_references_json", "archive_cross_class_conflict",
@@ -465,6 +488,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--tiers", type=Path, default=DEFAULT_TIERS)
     parser.add_argument("--corrections", type=Path, default=DEFAULT_CORRECTIONS)
     parser.add_argument("--features", type=Path, default=DEFAULT_FEATURES)
+    parser.add_argument("--diagnostic-registry", type=Path, default=DEFAULT_DIAGNOSTIC_REGISTRY)
     parser.add_argument("--tensor-meta", type=Path, default=DEFAULT_META)
     parser.add_argument("--tensor-x", type=Path, default=DEFAULT_X)
     parser.add_argument("--lightkurve-cache", type=Path, default=Path.home() / ".lightkurve" / "cache" / "mastDownload")

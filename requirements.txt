@@ -1,5 +1,6 @@
 streamlit
 pandas
+pyarrow
 numpy
 scikit-learn
 joblib

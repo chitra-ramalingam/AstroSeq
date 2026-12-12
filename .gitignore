@@ -90,13 +90,13 @@ tmp*/
 /manual_vetting_64_*
 /stage_g_deeper_eval_queue_manual_64.csv
 
-# Generated Phase 2 datasets; retain the immutable raw catalogue and manifest.
-/data/phase2/*.parquet
-/data/phase2/*.npz
-/data/phase2/phase2_cnn_scores.csv
-/data/phase2/phase2_feature_table_preview.csv
-/data/phase2/phase2_positive_period_diagnostics.csv
-/data/phase2/catalogues/phase2_k2_catalogue_rows.parquet
+# Local Phase 2 data, tensors, checkpoints, and backups.
+# Existing tracked catalogue/provenance files remain versioned.
+/data/phase2/*
 
 # Locally trained model checkpoints
 /k2_scan_w512_s128_v3*.keras
+data/phase2/local949_science_checkpoints/*
+experiments/phase2/harmonic_measurements_v2_1_0_frozen_train_validation/*
+experiments/phase2/supplementary_harmonics_v2_1_0_v1_20260916/*
+docs/phase2/*
