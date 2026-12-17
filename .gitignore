@@ -100,3 +100,52 @@ data/phase2/local949_science_checkpoints/*
 experiments/phase2/harmonic_measurements_v2_1_0_frozen_train_validation/*
 experiments/phase2/supplementary_harmonics_v2_1_0_v1_20260916/*
 docs/phase2/*
+
+# Local experiment tables, model files, arrays and rendered reviews
+/experiments/phase2/**/*.csv
+/experiments/phase3*/*.csv
+!/experiments/**/manual_*decisions.csv
+!/experiments/**/reviewed_examples.csv
+!/experiments/**/selection_manifest.csv
+/experiments/**/*.cbm
+/experiments/**/*.parquet
+/experiments/**/*.npz
+/experiments/**/analysis_bundle.zip
+/experiments/**/gallery.html
+/experiments/**/review.html
+
+# Phase 2 run snapshots copied from scripts/
+/experiments/phase2/baseline_v1/training_script.py
+/experiments/phase2/baseline_v1_final_test/evaluation_script.py
+/experiments/phase2/selective_vetting_v1_20260919/experiment_script.py
+
+# Local review scripts and standalone experiment suites (including their tests)
+/experiments/phase2/period_selection_review_train12_20260917/*.py
+/experiments/phase2/saved_period_recovery_train_v1_20260916/*.py
+/experiments/phase3a/*.py
+/experiments/phase3b/*.py
+/experiments/phase3b1/*.py
+/experiments/phase3b2/*.py
+/experiments/phase3b3/*.py
+
+# Generated metrics, diagnostics and run logs
+/experiments/**/metrics.json
+/experiments/**/*_metrics.json
+/experiments/**/artifact_hashes.json
+/experiments/**/input_hashes.json
+/experiments/**/output_hashes.json
+/experiments/**/replay_hashes.json
+/experiments/**/dependency_versions.json
+/experiments/**/completion.json
+/experiments/**/verification.json
+/experiments/**/*_verification.json
+/experiments/**/regression_test_results.json
+/experiments/phase2/**/input_missingness.json
+/experiments/phase2/**/learning_history.json
+/experiments/phase2/**/resolved_parameters.json
+/experiments/phase2/**/majority_baseline.json
+/experiments/phase2/**/fold_diagnostics.json
+/experiments/phase2/**/validation_group_bootstrap_intervals.json
+/experiments/phase2/**/focused_test_result.json
+/experiments/phase2/**/focused_tests.txt
+/experiments/phase2/**/unit_tests.txt
